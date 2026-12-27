@@ -1,0 +1,14 @@
+# 測試用與內部文件，不上傳
+測試記錄/
+開始測試.bat
+交接說明.md
+source/README.md
+source/tests/
+source/tools/
+*.png
+*診斷*.json
+diag*.json
+
+# 產生的檔案
+node_modules/
+source/dist/

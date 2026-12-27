@@ -1,0 +1,5 @@
+node_modules
+dist
+tests/*.png
+tests/diag.json
+out_*.png
