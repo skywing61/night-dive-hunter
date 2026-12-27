@@ -21,14 +21,21 @@ A projection game played with a real flashlight: the reef is only visible where 
 3. 畫面請你照牆時，打開手電筒照一下；沒照會自動跳過。
 4. 把光照進「開始」圓圈，就出發了。
 
-| 生物 | 分數 |
-|---|---|
-| 大鸚哥魚 | 8 |
-| 龍蝦 | 5 |
-| 犀牛蝦 | 4 |
-| 魚 | 3 |
-| 螃蟹 | 2 |
-| 蠑螺 | 1 |
+場景是臺灣珊瑚礁淺海的夜晚。九種生物都是真實物種，抓到時畫面下方會介紹牠的中文名、學名和習性；選單裡的「生物圖鑑」可以先轉著看每一種。
+
+| 生物 | 學名 | 分數 | 出現在 |
+|---|---|---|---|
+| 紅紫鸚哥魚（睡覺中，每回合會遇到幾隻） | *Scarus rubroviolaceus* | 8 | 礁石 |
+| 密毛龍蝦 | *Panulirus penicillatus* | 5 | 礁石 |
+| 鱗突擬扇蝦 | *Scyllarides squammosus* | 4 | 礁石 |
+| 琵琶蝦（東方扁蝦） | *Thenus orientalis* | 4 | 沙溝 |
+| 康德鋸鱗魚 | *Myripristis kuntee* | 3 | 水中 |
+| 橫帶石斑魚 | *Epinephelus fasciatus* | 3 | 水中 |
+| 紅斑瓢蟹 | *Carpilius maculatus* | 2 | 礁石 |
+| 黃疣海參 | *Holothuria hilla* | 2 | 礁石、沙地 |
+| 銀口蠑螺 | *Turbo argyrostomus* | 1 | 礁石 |
+
+每種生物的外觀、棲地依據與出處見 [物種考究.md](物種考究.md)。
 
 目前一次支援一支手電筒。
 
@@ -64,7 +71,9 @@ node build.mjs
 
 - `src/main.js`：遊戲流程、鏡頭與校正
 - `src/detector.js`：手電筒辨識與追蹤
-- `src/creatures.js`、`src/reef.js`、`src/view.js`：生物、礁岩與燈光，模型都由程式產生
+- `src/creatures.js`、`src/reef.js`、`src/view.js`：生物、礁岩與燈光，模型大多由程式產生
+- `src/gallery.js`：生物圖鑑
+- `src/models/`：由開放授權模型烘成的網格，用 `scripts/bake_glb.py` 產生（需要 Python、numpy、Pillow），來源與授權見 [NOTICE.md](NOTICE.md)
 
 辨識方式：遊戲畫面刻意偏黃、幾乎沒有藍光，鏡頭看到藍光比例特別高的地方就是手電筒。所以新增素材時，請避開藍色和白色。
 

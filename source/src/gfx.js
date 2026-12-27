@@ -74,10 +74,14 @@ ${anim}`);
       .replace('#include <color_fragment>', `#include <color_fragment>\nfloat hgt = 0.; {${SURF[kind]}}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = bumpN(normal, -vViewPosition, hgt * ${bump.toFixed(2)}, 1., faceDirection);`);
   };
-  m.customProgramCacheKey = () => kind + bump + anim.length + spots; return m;
+  m.customProgramCacheKey = () => kind + bump + anim + spots; return m;
 }
 // 關節擺動：aw = 支點與幅度，ap = 相位與模式（0 腳、1 觸角）
 export const LIMB = `{ float s = sin(uTime * (ap.y > .5 ? 1.3 : 5.) + ap.x + ph) * aw.w; vec3 d = transformed - aw.xyz;
   if (ap.y > .5){ float L = dot(d, d); transformed.x += s * L; transformed.y += .4 * s * L; } else { float c = cos(s), n = sin(s); transformed = aw.xyz + vec3(c * d.x + n * d.z, d.y, -n * d.x + c * d.z); } }`;
 export const SWIM = `{ float k = smoothstep(-.7, 1., position.z); transformed.x += sin(position.z * 3.2 - uTime * 7. + ph) * (.03 + .16 * k); }`;
 export const SWAY = `{ float k = position.y * position.y; transformed.x += sin(uTime * 1.1 + ph + position.x * 2.) * .16 * k; transformed.z += cos(uTime * .9 + ph) * .13 * k; }`;
+// 海參慢慢蠕動：身體一節一節地起伏、尾端輕輕擺
+export const WORM = `{ float k = position.z + .9; transformed.y += sin(position.z * 7. - uTime * 1.6 + ph) * .012 * (1. + position.y * 4.); transformed.x += sin(position.z * 2.2 - uTime * .6 + ph) * .035 * k * k; }`;
+// 睡覺的魚：尾巴和胸鰭偶爾輕輕擺
+export const REST = `{ float k = smoothstep(-.2, 1., position.z); transformed.x += sin(position.z * 2.6 - uTime * 1.4 + ph) * .035 * k; }`;

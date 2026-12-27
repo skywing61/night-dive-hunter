@@ -5,6 +5,7 @@ import {SimCam} from './sim.js';
 import {View} from './view.js';
 import {Reef, height, rocky} from './reef.js';
 import {SPECIES, initSpecies} from './creatures.js';
+import {openGallery, isGalleryOpen} from './gallery.js';
 import {time} from './gfx.js';
 import * as snd from './sound.js';
 import * as rec from './rec.js';
@@ -16,26 +17,36 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 const set = Object.assign({len: 90, snd: true, cam: '', sens: 5, max: 13}, load('nd-set', {}));
 if (!(set.v >= 2)){ set.v = 2; if (set.max === 11) set.max = 13; }   // 舊的預設 11 可能已存在瀏覽器裡，換成新的預設
 const best = load('nd-best', {});
-const HOLD = 1, SPEED = .78;   // 照滿 1 秒抓到；每秒前游的距離（一格約 10 公分）
+const HOLD = 1, SPEED = .78, CARD = 5000;   // 照滿 1 秒抓到；每秒前游的距離（一格約 10 公分）；抓到後介紹卡顯示幾毫秒
 
 const det = new Detector(); det.sens = set.sens;
 const view = new View($('c')); initSpecies(); const reef = new Reef(view.world);
 let state = 'menu', mode = 'mouse', T = 0, scroll = 0, spots = [], buttons = [], note = null, pattern = null, roll = 0;
-let mobs = [], pops = [], bag = {}, score = 0, remain = 0, intro = 0, result = null, wallToCam = null;
+let card = null, mobs = [], pops = [], bag = {}, score = 0, remain = 0, intro = 0, result = null, wallToCam = null;
 const pointers = new Map();
 const say = m => { note = {m, t: clock.t}; };
 
 // ---------- 生物 ----------
 const WEIGHT = Object.entries(SPECIES).flatMap(([k, s]) => Array(Math.round(s.w * 5)).fill(k));
 let lastKind = '', nextBig = 0;   // nextBig：游到這個距離就放一隻大鸚哥魚，每回合都遇得到，但不多
+// 棲地：where 為 'sand' 只放在中間的沙溝，'reef' 只放在礁石上（例如琵琶蝦住沙泥底、龍蝦躲礁石縫）
+const fits = (K, x, z) => K.where === 'sand' ? rocky(x, z) < .15 : K.where === 'reef' ? rocky(x, z) > .45 : true;
+let cocoon = null;   // 鸚哥魚睡覺時分泌的黏液「睡袋」：淡淡的一層光暈
 function populate(z0, z1){
   const out = [];
   for (let i = 0; i < 4; i++){
-    let kind; do kind = WEIGHT[Math.floor(Math.random() * WEIGHT.length)]; while (kind === lastKind); if (!i && -z0 >= nextBig){ kind = 'parrot'; nextBig = -z0 + 19 + Math.random() * 11; } lastKind = kind;
-    const K = SPECIES[kind], z = z0 + (z1 - z0) * (i + .2 + Math.random() * .6) / 4; let x = 0;
-    for (let t = 0; t < 12; t++){ x = (Math.random() - .5) * 2 * (view.halfW - 1.7); if (mobs.every(m => Math.hypot(m.o.position.x - x, m.o.position.z - z) > 2.6)) break; }
-    const o = new THREE.Mesh(K.geo, K.material); o.castShadow = o.receiveShadow = true; o.scale.setScalar(K.size); o.frustumCulled = true; view.world.add(o);
-    const m = {kind, K, o, prog: 0, dir: Math.random() < .5 ? -1 : 1, yaw: Math.random() * 6.283, seed: Math.random() * 9, alt: K.swim ? (K.alt || 1.1) + Math.random() * .6 : 0}; o.position.set(x, 0, z); place(m); mobs.push(m); out.push({x, z, r: K.swim ? .6 : 1.45});
+    const z = z0 + (z1 - z0) * (i + .2 + Math.random() * .6) / 4; let kind, x = 0, ok = false;
+    for (let k = 0; k < 6 && !ok; k++){
+      if (!i && !k && -z0 >= nextBig) kind = 'parrot'; else do kind = WEIGHT[Math.floor(Math.random() * WEIGHT.length)]; while (kind === lastKind);
+      const K = SPECIES[kind]; let fit = null;
+      for (let t = 0; t < 24; t++){ const tx = (Math.random() - .5) * 2 * (view.halfW - 1.7); if (!fits(K, tx, z)) continue; fit ??= tx; if (mobs.every(m => Math.hypot(m.o.position.x - tx, m.o.position.z - z) > 2.6)){ fit = tx; break; } }
+      if (fit !== null){ x = fit; ok = true; }
+    }
+    if (!ok) continue;   // 這一段找不到合適的棲地就空著
+    if (kind === 'parrot') nextBig = -z0 + 19 + Math.random() * 11; lastKind = kind;
+    const K = SPECIES[kind], o = new THREE.Mesh(K.geo, K.material); o.castShadow = o.receiveShadow = true; o.scale.setScalar(K.size); o.frustumCulled = true; view.world.add(o);
+    if (K.cocoon){ cocoon ||= new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16).scale(.34, .4, 1.12).translate(0, 0, .12), new THREE.MeshBasicMaterial({color: 0x3a321c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending})); o.add(cocoon.clone()); }
+    const m = {kind, K, o, prog: 0, dir: Math.random() < .5 ? -1 : 1, yaw: Math.random() * 6.283, seed: Math.random() * 9, alt: K.swim ? (K.alt || 1.1) + Math.random() * .6 : K.rest ? K.alt : 0}; o.position.set(x, 0, z); place(m); mobs.push(m); out.push({x, z, r: K.swim ? .6 : 1.45});
   }
   return out;
 }
@@ -43,7 +54,7 @@ const groundAt = (x, z) => Math.max(height(x, z), (height(x + .3, z) + height(x 
 function place(m){
   const {o, K} = m, p = o.position; p.y = groundAt(p.x, p.z) + (m.alt || .02);
   o.rotation.set(0, m.yaw, 0, 'YXZ');
-  if (K.swim) o.rotation.z = (K.lean || .5) + Math.sin(T * .9 + m.seed) * .18;   // 魚微微側身，從上面才看得到體側花紋
+  if (K.swim || K.rest) o.rotation.z = (K.lean || .5) + Math.sin(T * (K.rest ? .3 : .9) + m.seed) * (K.rest ? .05 : .18);   // 魚微微側身，從上面才看得到體側花紋；睡覺的魚幾乎不動
   else { o.rotation.x = clamp((height(p.x + Math.sin(m.yaw) * .5, p.z + Math.cos(m.yaw) * .5) - height(p.x - Math.sin(m.yaw) * .5, p.z - Math.cos(m.yaw) * .5)) * -.7, -.45, .45); }
 }
 function moveMob(m, dt){
@@ -55,6 +66,11 @@ function moveMob(m, dt){
   } else if (m.K.swim){
     m.yaw += Math.sin(T * .5 + m.seed) * .25 * dt; if (Math.abs(p.x) > view.halfW - 1.8){ const want = p.x > 0 ? Math.PI / 2 : -Math.PI / 2; m.yaw += Math.sin(want - m.yaw) * 1.6 * dt; }
     p.x -= Math.sin(m.yaw) * .55 * dt; p.z -= Math.cos(m.yaw) * .55 * dt; place(m);
+  } else if (m.K.walk){   // 龍蝦、海參晚上出來慢慢爬，不會離開自己的棲地
+    m.yaw += Math.sin(T * .3 + m.seed) * .3 * dt; if (Math.abs(p.x) > view.halfW - 1.6){ const want = p.x > 0 ? Math.PI / 2 : -Math.PI / 2; m.yaw += Math.sin(want - m.yaw) * 1.2 * dt; }
+    const s = Math.sin(T * .6 + m.seed * 3) > -.3 ? m.K.walk * dt : 0, nx = p.x - Math.sin(m.yaw) * s, nz = p.z - Math.cos(m.yaw) * s;
+    if (fits(m.K, nx, nz)){ p.x = nx; p.z = nz; } else m.yaw += 1.5 * dt;
+    place(m); if (m.prog > .02) m.o.rotation.z = Math.sin(T * 40) * .03;
   } else if (m.prog > .02) m.o.rotation.z = Math.sin(T * 40) * .03;
 }
 const removeMob = m => view.world.remove(m.o);
@@ -113,7 +129,7 @@ function update(dt){
     if (!active){ m.prog = 0; continue; }
     [m.sx, m.sy] = screenOf(m); const was = m.prog;
     m.prog = lit(m.sx, m.sy) ? m.prog + dt / HOLD : Math.max(0, m.prog - dt * 1.6); if (!was && m.prog) snd.tick(m.sx / VW * 2 - 1);
-    if (m.prog >= 1){ m.caught = .001; m.o.castShadow = false; score += m.K.pts; bag[m.K.name] = (bag[m.K.name] || 0) + 1; pops.push({x: m.sx, y: m.sy, s: `${m.K.name} +${m.K.pts}`, t: 0}); burst(m.o.position.x, m.o.position.y + .3, m.o.position.z + scroll); snd.caught(m.K.pts, m.sx / VW * 2 - 1); }
+    if (m.prog >= 1){ m.caught = .001; m.o.castShadow = false; score += m.K.pts; bag[m.K.name] = (bag[m.K.name] || 0) + 1; pops.push({x: m.sx, y: m.sy, s: `${m.K.name} +${m.K.pts}`, t: 0}); card = {K: m.K, t: clock.t}; burst(m.o.position.x, m.o.position.y + .3, m.o.position.z + scroll); snd.caught(m.K.pts, m.sx / VW * 2 - 1); }
   }
   for (const m of mobs) if (m.gone) removeMob(m); mobs = mobs.filter(m => !m.gone);
   for (const p of pops) p.t += dt * .8; pops = pops.filter(p => p.t < 1);
@@ -125,7 +141,7 @@ function text(g, s, x, y, size, col, align = 'center', w = 700){ g.font = `${w} 
 function arc(g, x, y, r, k, col, w){ g.beginPath(); g.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, k)); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.stroke(); }
 let hudKey = '', painted = {p: null, t: 0};   // painted：校正圖樣真正畫出來的時間，量延遲用
 function drawHud(){
-  const live = mobs.some(m => m.prog > .02 && !m.caught) || pops.length || buttons.length;
+  const live = mobs.some(m => m.prog > .02 && !m.caught) || pops.length || buttons.length || (card && clock.t - card.t < CARD);
   const key = [state, mode, score, Math.ceil(remain * 2), intro > 0 && Math.ceil(Math.min(intro, .6) * 30), note && clock.t - note.t < 2500 && note.m, det.fixed, JSON.stringify(pattern)].join(); if (!live && key === hudKey) return; hudKey = live ? '' : key;
   const g = view.hud, W = view.hudC.width, q = Math.min(view.k, 1.9), row = 74 * q; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, view.hudC.height); g.setTransform(W / VW, 0, 0, W / VW, 0, 0); g.globalAlpha = 1; view.hudT.needsUpdate = true;
   if (state === 'calib'){ g.fillStyle = '#000'; g.fillRect(0, 0, VW, VH); if (painted.p !== pattern) painted = {p: pattern, t: clock.t}; if (pattern?.fill){ const m = CS * INSET; g.fillStyle = `rgb(${pattern.fill})`; g.fillRect(m, m, VW - 2 * m, VH - 2 * m); } }
@@ -138,7 +154,7 @@ function drawHud(){
   }
   if (state === 'play'){
     if (intro > 0){ g.globalAlpha = Math.min(1, intro / .6);   // 淡出：大字突然消失，會被誤認成一瞬間的光
-      text(g, '往前游', VW / 2, VH * .42, 96 * q, '#e6dcb8', 'center', 900); text(g, '用光照住生物 1 秒，就抓到了', VW / 2, VH * .42 + 110 * q, 42 * q, '#b3a981'); g.globalAlpha = 1; }
+      text(g, '臺灣珊瑚礁淺海・夜間浮潛', VW / 2, VH * .42 - 110 * q, 36 * q, '#a39a74'); text(g, '往前游', VW / 2, VH * .42, 96 * q, '#e6dcb8', 'center', 900); text(g, '用光照住生物 1 秒，就抓到了', VW / 2, VH * .42 + 110 * q, 42 * q, '#b3a981'); g.globalAlpha = 1; }
     text(g, String(Math.max(0, Math.ceil(remain))), VW / 2, row, 48 * q, remain < 10 ? '#d8603a' : '#8b8466'); text(g, `${score} 分`, VW - 64, row, 48 * q, '#b3a981', 'right');
   }
   if (state === 'torch' && pattern){ text(g, pattern.a, VW / 2, VH * .1, 54, '#d8d0b4'); text(g, pattern.b, VW / 2, VH * .185, 32, '#8f8a76'); g.fillStyle = '#4a4632'; g.fillRect(VW / 2 - 200, VH * .235, 400, 10); g.fillStyle = '#ffb14a'; g.fillRect(VW / 2 - 200, VH * .235, 400 * pattern.p, 10); }
@@ -148,18 +164,25 @@ function drawHud(){
   if (state === 'end'){
     g.fillStyle = 'rgba(0,0,0,.86)'; g.fillRect(VW / 2 - 400, VH / 2 - 330, 800, 660);
     text(g, `${result.score} 分`, VW / 2, VH / 2 - 230, 120, '#f0e4b8', 'center', 900); text(g, result.isBest ? '新紀錄' : `最高 ${result.best} 分`, VW / 2, VH / 2 - 138, 34, '#a39a74');
-    const names = [...new Set(Object.values(SPECIES).map(s => s.name))]; names.forEach((n, i) => { const x = VW / 2 + (i - (names.length - 1) / 2) * 128; text(g, String(bag[n] || 0), x, VH / 2 - 58, 58, '#e8a35c'); text(g, n, x, VH / 2 - 8, 27, '#b3a981'); });
+    Object.values(SPECIES).forEach((s, i) => { const n = bag[s.name] || 0, x = VW / 2 + (i % 3 - 1) * 250, y = VH / 2 - 98 + Math.floor(i / 3) * 44; text(g, `${s.name} ${n}`, x, y, 28, n ? '#e8a35c' : '#6f6a55'); });   // 九種生物各抓到幾隻，沒抓到的壓暗
   }
   for (const b of buttons){ const x = b.x * VW, y = b.y * VH; g.beginPath(); g.arc(x, y, b.r, 0, 7); g.fillStyle = '#000'; g.fill(); arc(g, x, y, b.r, 1, '#8b8466', 7); text(g, b.label, x, y + b.r + 38, 38, '#efe4bd'); if (b.prog > 0) arc(g, x, y, b.r, b.prog, '#ffb14a', 15); }
   g.restore();
   for (const m of mobs) if (m.prog > .02 && !m.caught){ const r = 105 * m.K.size * view.k; arc(g, m.sx, m.sy, r, 1, 'rgba(255,240,190,.22)', 8); arc(g, m.sx, m.sy, r, m.prog, '#ffc24a', 12); }
   for (const p of pops){ g.globalAlpha = 1 - p.t * p.t; text(g, p.s, p.x, p.y - (70 + p.t * 60) * q, 58 * q, '#ffd873', 'center', 900); } g.globalAlpha = 1;
   if (note && clock.t - note.t < 2500) text(g, note.m, VW / 2, VH - 84, 34, '#d8d0b4');
+  if (state === 'play' && card && clock.t - card.t < CARD){   // 抓到後在下方介紹這種生物：中文名、學名、一句習性
+    const a = Math.min(1, (CARD - (clock.t - card.t)) / 600), y = VH - 230, fit = (s, size) => { g.font = `700 ${size}px ${FONT}`; return Math.min(size, size * VW * .9 / g.measureText(s).width); };
+    g.globalAlpha = a; g.fillStyle = 'rgba(0,0,0,.72)'; g.fillRect(VW * .04, y - 62, VW * .92, 150);
+    const s1 = fit(`${card.K.name}　${card.K.sci}`, 46); g.font = `900 ${s1}px ${FONT}`; const w1 = g.measureText(card.K.name + '　').width; g.font = `italic 400 ${s1 * .8}px ${FONT}`; const w2 = g.measureText(card.K.sci).width, x0 = VW / 2 - (w1 + w2) / 2;
+    text(g, card.K.name, x0, y - 18, s1, '#ffd873', 'left', 900); g.font = `italic 400 ${s1 * .8}px ${FONT}`; g.textAlign = 'left'; g.fillStyle = '#b3a981'; g.fillText(card.K.sci, x0 + w1, y - 16);
+    text(g, card.K.fact, VW / 2, y + 44, fit(card.K.fact, 32), '#d8d0b4', 'center', 500); g.globalAlpha = 1;
+  }
 }
 
 // ---------- 流程 ----------
 function newDive(){ for (const m of mobs) removeMob(m); mobs = []; pops = []; scroll = 0; nextBig = 10 + Math.random() * 14; view.world.position.z = 0; reef.reset(Math.floor(Math.random() * 1e6)); reef.update(0, populate); }
-function startRound(){ state = 'play'; score = 0; bag = {}; remain = set.len; intro = 2.6; buttons = []; panel(null); newDive(); snd.start(); }
+function startRound(){ state = 'play'; score = 0; bag = {}; card = null; remain = set.len; intro = 2.6; buttons = []; panel(null); newDive(); snd.start(); }
 function endRound(){ const b = best[set.len] || 0; result = {score, best: Math.max(b, score), isBest: score > b}; if (score > b){ best[set.len] = score; save('nd-best', best); } state = 'end'; pops = []; snd.finish(); buttons = [{x: .5, y: .5 + 150 / VH, r: 108, label: '再潛一次', act: startRound, prog: 0}]; }
 let pvBack = false;
 function goReady(){ state = 'ready'; if (pvBack){ pvBack = false; togglePreview(); } pattern = null; panel(null); rec.send('diag', {result: 'ok', ...diagData()}); buttons = [{x: .5, y: .58, r: 150, label: '開始', act: startRound, prog: 0}]; }
@@ -484,10 +507,13 @@ $('len').onclick = e => { const v = +e.target.dataset.v; if (v){ set.len = v; pe
 $('snd').onclick = () => { set.snd = !set.snd; persist(); syncUI(); };
 const fs = async () => { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(); } catch {} };
 $('fs').onclick = fs;
+$('book').onclick = openGallery;
+$('pts').append(...Object.values(SPECIES).sort((a, b) => b.pts - a.pts).flatMap((s, i) => [i ? '　' : '', Object.assign(document.createElement('span'), {innerHTML: `${s.name} <b>${s.pts}</b> 分`})]));
 $('camSel').onchange = e => { set.cam = e.target.value; calib.corners = {}; persist(); };   // 換鏡頭後，之前點的角就不對了
 $('sens').oninput = e => { set.sens = det.sens = +e.target.value; persist(); };
 $('max').oninput = e => { set.max = +e.target.value; persist(); };
 addEventListener('keydown', e => {
+  if (isGalleryOpen()) return;
   if (e.target.closest?.('input,select') || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase();
   if (k === 'escape') goMenu(); else if (k === 'f') fs(); else if (state === 'menu') return;
   else if (k === 'c' && mode !== 'mouse') calibrate(e.shiftKey ? 'auto' : null); else if (k === 'd' && mode !== 'mouse') saveDiag(); else if (k === 'b' && mode !== 'mouse'){ simple = !simple; calibrate(); } else if (k === 'p') togglePreview();
