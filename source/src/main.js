@@ -154,7 +154,7 @@ function drawHud(){
   }
   if (state === 'play'){
     if (intro > 0){ g.globalAlpha = Math.min(1, intro / .6);   // 淡出：大字突然消失，會被誤認成一瞬間的光
-      text(g, '臺灣珊瑚礁淺海・夜間浮潛', VW / 2, VH * .42 - 110 * q, 36 * q, '#a39a74'); text(g, '往前游', VW / 2, VH * .42, 96 * q, '#e6dcb8', 'center', 900); text(g, '用光照住生物 1 秒，就抓到了', VW / 2, VH * .42 + 110 * q, 42 * q, '#b3a981'); g.globalAlpha = 1; }
+      text(g, '西太平洋珊瑚礁・夜間浮潛', VW / 2, VH * .42 - 110 * q, 36 * q, '#a39a74'); text(g, '往前游', VW / 2, VH * .42, 96 * q, '#e6dcb8', 'center', 900); text(g, '用光照住生物 1 秒，就抓到了', VW / 2, VH * .42 + 110 * q, 42 * q, '#b3a981'); g.globalAlpha = 1; }
     text(g, String(Math.max(0, Math.ceil(remain))), VW / 2, row, 48 * q, remain < 10 ? '#d8603a' : '#8b8466'); text(g, `${score} 分`, VW - 64, row, 48 * q, '#b3a981', 'right');
   }
   if (state === 'torch' && pattern){ text(g, pattern.a, VW / 2, VH * .1, 54, '#d8d0b4'); text(g, pattern.b, VW / 2, VH * .185, 32, '#8f8a76'); g.fillStyle = '#4a4632'; g.fillRect(VW / 2 - 200, VH * .235, 400, 10); g.fillStyle = '#ffb14a'; g.fillRect(VW / 2 - 200, VH * .235, 400 * pattern.p, 10); }
