@@ -71,7 +71,7 @@ node build.mjs
 
 - `src/main.js`：遊戲流程、鏡頭與校正
 - `src/detector.js`：手電筒辨識與追蹤
-- `src/creatures.js`、`src/reef.js`、`src/view.js`：生物、礁岩與燈光，模型大多由程式產生
+- `src/creatures.js`、`src/reef.js`、`src/view.js`：生物、礁岩與燈光；生物用照片貼圖模型，礁岩由程式產生
 - `src/models/`：帶照片貼圖的模型。`scripts/bake_glb.py` 從開放授權的 GLB 轉換，`scripts/photo_relief.py` 從一張生物照片做出低面數的浮雕模型（需要 Python、numpy、Pillow、opencv-python-headless）。來源與授權見 [NOTICE.md](NOTICE.md)
 
 辨識方式：遊戲畫面刻意偏黃、幾乎沒有藍光，鏡頭看到藍光比例特別高的地方就是手電筒。所以新增素材時，請避開藍色和白色。
