@@ -71,8 +71,8 @@ node build.mjs
 
 - `src/main.js`：遊戲流程、鏡頭與校正
 - `src/detector.js`：手電筒辨識與追蹤
-- `src/creatures.js`、`src/reef.js`、`src/view.js`：生物、礁岩與燈光，模型由程式產生；生物的輪廓與花紋取自真實照片
-- `src/skins/`：生物的表皮照片與身體輪廓，由 `scripts/photo_skin.py` 從開放授權照片產生（需要 Python、numpy、Pillow、opencv-python-headless）。立體模型在 `src/creatures.js`。來源與授權見 [NOTICE.md](NOTICE.md)
+- `src/creatures.js`、`src/reef.js`、`src/view.js`：生物、礁岩與燈光，模型大多由程式產生
+- `src/models/`：由開放授權模型烘成的網格，用 `scripts/bake_glb.py` 產生（需要 Python、numpy、Pillow），來源與授權見 [NOTICE.md](NOTICE.md)
 
 辨識方式：遊戲畫面刻意偏黃、幾乎沒有藍光，鏡頭看到藍光比例特別高的地方就是手電筒。所以新增素材時，請避開藍色和白色。
 

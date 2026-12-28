@@ -28,10 +28,7 @@ vec4 tri(vec3 p){ vec3 w = pow(abs(vN0), vec3(3.)); w /= w.x + w.y + w.z; return
 vec3 bumpN(vec3 N, vec3 vp, float h, float k, float fd){ vec3 sx = dFdx(vp), sy = dFdy(vp), r1 = cross(sy, N), r2 = cross(N, sx); float dt = dot(sx, r1) * fd; vec3 g = sign(dt) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(dt) * N - k * g); }
 `;
 // 每種表面只寫兩段：怎麼上色（改 diffuseColor.rgb 與 hgt）、起伏多深
-// 照片貼圖（photo）只壓掉藍色與太亮的白（見下方 USE_MAP），免得被當成手電筒；不再疊加程式花紋
 const SURF = {
-  photo: `hgt = 0.;`,
-  skin: `hgt = 0.;`,
   ground: `vec4 a = tri(vP * .11), b = tri(vP * .43), c = tri(vP * 1.7);
     float rock = smoothstep(.34, .62, vR + (b.r - .5) * .5);
     float rip = sin(vP.z * 9. + a.r * 26. + b.r * 7.) * .5 + .5;
@@ -65,20 +62,16 @@ export function surface(kind, o = {}){
   m.onBeforeCompile = sh => {
     sh.uniforms.uNoise = noise; sh.uniforms.uTime = time; sh.uniforms.uSpots = {value: spots};
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-uniform float uTime; varying vec3 vP; varying vec3 vN0; varying float vR; ${anim ? 'attribute vec4 aw; attribute vec2 ap;' : ''} ${kind === 'skin' ? 'attribute float pw; varying float vPw;' : ''} ${kind === 'ground' ? 'attribute float rocky;' : ''}`)
+uniform float uTime; varying vec3 vP; varying vec3 vN0; varying float vR; ${anim ? 'attribute vec4 aw; attribute vec2 ap;' : ''} ${kind === 'ground' ? 'attribute float rocky;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vP = position; vN0 = normalize(normal); vR = ${kind === 'ground' ? 'rocky' : '0.'}; ${kind === 'skin' ? 'vPw = pw;' : ''}
+vP = position; vN0 = normalize(normal); vR = ${kind === 'ground' ? 'rocky' : '0.'};
 float ph = modelMatrix[3].x * 3.1;
 #ifdef USE_INSTANCING
   vP *= length(instanceMatrix[0].xyz); vR = fract(instanceMatrix[3].x * 1.37 + instanceMatrix[3].z * .71); ph = instanceMatrix[3].x * 3. + instanceMatrix[3].z;
 #endif
 ${anim}`);
-    // skin：照片依 pw 的比重蓋在頂點色上（腳、觸角等沒有照片的部位用頂點色），照片的明暗也做成細微的凹凸；pw 大於 1 的部位依照片透明度剪出形狀
-    const SKIN = `vec4 sk = texture2D(map, vMapUv); sk.b = min(sk.b, sk.g * .8); sk.rgb *= .85; float sw = min(vPw, 1.) * sk.a;
-      if (vPw > 1.5 && sk.a < .5) discard; diffuseColor.rgb = mix(diffuseColor.rgb, sk.rgb, sw); hgt = dot(sk.rgb, vec3(.3, .6, .1)) * .014 * sw;`;
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSpots;' + FN + (kind === 'skin' ? 'varying float vPw;' : ''))
-      .replace('#include <map_fragment>', kind === 'skin' ? '' : '#include <map_fragment>')
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${kind === 'skin' ? '' : '#ifdef USE_MAP\ndiffuseColor.b = min(diffuseColor.b, diffuseColor.g * .8); diffuseColor.rgb *= .85;\n#endif'}\nfloat hgt = 0.; {${SURF[kind]}}\n${kind === 'skin' ? '#ifdef USE_MAP\n' + SKIN + '\n#endif' : ''}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSpots;' + FN)
+      .replace('#include <color_fragment>', `#include <color_fragment>\nfloat hgt = 0.; {${SURF[kind]}}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = bumpN(normal, -vViewPosition, hgt * ${bump.toFixed(2)}, 1., faceDirection);`);
   };
   m.customProgramCacheKey = () => kind + bump + anim + spots; return m;
