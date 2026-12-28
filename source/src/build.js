@@ -31,8 +31,10 @@ export const ball = (rx, ry, rz, d = 14) => new THREE.SphereGeometry(1, d, Math.
 export function cone(from, to, r, seg = 5){ const d = to.clone().sub(from), g = new THREE.ConeGeometry(r, d.length(), seg, 1, true); g.translate(0, d.length() / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v(0, 1, 0), d.normalize())); g.translate(from.x, from.y, from.z); return g; }
 export function blob(detail, f){ let g = new THREE.IcosahedronGeometry(1, detail); g.deleteAttribute('uv'); g.deleteAttribute('normal'); g = mergeVertices(g, 1e-4); const p = g.attributes.position, q = v(); for (let i = 0; i < p.count; i++){ q.fromBufferAttribute(p, i); f(q); p.setXYZ(i, q.x, q.y, q.z); } g.computeVertexNormals(); return g; }
 export class Builder {
-  constructor(){ this.p = []; this.n = []; this.c = []; this.i = []; this.aw = []; this.ap = []; }
-  add(g, color, {at, rot, scale, anim} = {}){
+  constructor(){ this.p = []; this.n = []; this.c = []; this.i = []; this.aw = []; this.ap = []; this.uv = []; this.pw = []; this.skin = false; }
+  // photo：這個部位貼照片的比重（0 只用頂點色、1 用照片、2 用照片且依透明度剪出形狀，例如魚鰭）；proj(位置) 傳回照片上的 [u, v]，在 rot、scale、at 之前計算
+  add(g, color, {at, rot, scale, anim, photo = 0, proj} = {}){
+    { const P0 = g.attributes.position, q0 = v(); for (let i = 0; i < P0.count; i++){ q0.fromBufferAttribute(P0, i); const uv = proj ? proj(q0) : [0, 0]; this.uv.push(uv[0], uv[1]); this.pw.push(typeof photo === 'function' ? photo(q0) : photo); } if (photo) this.skin = true; }
     if (rot) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot))); if (scale) g.scale(...scale); if (at) g.translate(...at);
     const P = g.attributes.position, N = g.attributes.normal, base = this.p.length / 3, q = v(), m = v();
     for (let i = 0; i < P.count; i++){
@@ -46,7 +48,7 @@ export class Builder {
   mirror(f){ f(1); f(-1); return this; }
   done(limb){
     const g = new THREE.BufferGeometry(), A = (n, a, s) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, s));
-    A('position', this.p, 3); A('normal', this.n, 3); A('color', this.c, 3); if (limb){ A('aw', this.aw, 4); A('ap', this.ap, 2); } g.setIndex(this.i); return g;
+    A('position', this.p, 3); A('normal', this.n, 3); A('color', this.c, 3); if (limb){ A('aw', this.aw, 4); A('ap', this.ap, 2); } if (this.skin){ A('uv', this.uv, 2); A('pw', this.pw, 1); } g.setIndex(this.i); return g;
   }
 }
 
