@@ -119,21 +119,45 @@ function fish(kind){
   });
   return B.done(false);
 }
-// 大鸚哥魚：高額頭、鸚鵡嘴、厚身體。真魚偏藍綠，這裡刻意做成黃綠帶粉紅，免得藍光太多被當成手電筒
+// 大鸚哥魚：陡峭隆起的額頭直接長在身體輪廓上、鸚鵡嘴狀的齒板被厚嘴唇蓋住一半；身上一片片大鱗，每片鱗都有粉橘色的邊；
+// 臉頰有從嘴角往後的綠色條紋；背鰭和臀鰭又長又低、邊緣粉橘色；尾鰭是兩端延長的新月形。真魚偏藍綠，這裡刻意做成黃綠帶粉橘，免得藍光太多被當成手電筒
 function parrot(){
-  const B = new Builder(), green = col('#5c6f34'), deep = col('#3d4a16'), pink = col('#d9705a'), cream = col('#f4e3ac'), gold = col('#e0a83a');
-  const body = [[-.84, .001, .001], [-.83, .05, .07], [-.74, .12, .19], [-.58, .185, .29], [-.32, .215, .345], [0, .205, .33], [.32, .15, .25], [.58, .085, .15], [.76, .055, .115], [.82, .045, .12]];
-  const paint = q => { const face = clamp01((-.44 - q.z) * 7 + Math.sin(q.y * 26 + q.z * 9) * .3), belly = clamp01((-.12 - q.y) * 6), bars = Math.sin(q.z * 9 + .6) > .72 ? .45 : 0; return mixC(mixC(mixC(green, deep, clamp01(q.y * 1.7) * .6 + bars), gold, belly * .7), pink, face * .85); };
-  B.add(loft(dense(body.map(([z, a, b]) => [0, 0, z, a, b]), 64), 30), paint);
-  B.add(ball(.13, .17, .19, 18), q => mixC(pink, green, clamp01((q.z + .66) * 5)), {at: [0, .235, -.63]});   // 隆起的額頭
-  B.add(ball(.062, .05, .085, 14), q => mixC(cream, gold, clamp01((q.z + .84) * 9)), {at: [0, .02, -.86]}); B.add(ball(.055, .036, .07, 14), cream, {at: [0, -.055, -.845]});   // 上下兩片鸚鵡嘴
-  const edge = q => mixC(mixC(green, gold, Math.abs(Math.sin(q.z * 34)) * .6), pink, clamp01((Math.abs(q.y) - .34) * 8)), E = .82;
-  const fin = pts => { const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(...p))), 4); g.rotateY(-Math.PI / 2); const h = g.clone(); h.setIndex([...h.index.array].reverse()); h.attributes.normal.array.forEach((n, i, a) => a[i] = -n); B.add(g, edge); B.add(h, edge); };
-  fin([[-.42, .3], [-.32, .44], [0, .46], [.36, .4], [.56, .27], [.6, .12], [0, .24]]); fin([[.08, -.26], [.2, -.43], [.46, -.34], [.56, -.12]]);
-  fin([[E - .08, .08], [E + .1, .24], [E + .4, .44], [E + .27, .16], [E + .24, 0], [E + .27, -.16], [E + .4, -.44], [E + .1, -.24], [E - .08, -.08]]);
+  const B = new Builder(), green = col('#5c7430'), deep = col('#34431a'), lime = col('#8a9a3c'), pink = col('#e0785c'), salmon = col('#d8946a'), cream = col('#f2e2b0'), gold = col('#d8a43a'), lip = col('#b8563e');
+  // 側面輪廓：z、背緣、腹緣、半寬（前額陡升、嘴在低處）
+  const P = [[-.885, .0, -.05, .025], [-.86, .07, -.1, .06], [-.82, .16, -.15, .1], [-.76, .25, -.2, .14], [-.68, .33, -.24, .17], [-.56, .39, -.28, .195], [-.4, .425, -.3, .21], [-.2, .43, -.31, .215], [0, .41, -.3, .205], [.2, .36, -.27, .185], [.38, .28, -.21, .15], [.54, .18, -.14, .1], [.68, .11, -.09, .06], [.78, .085, -.075, .045], [.82, .085, -.075, .045]];
+  const sec = dense(P.map(([z, t, b, w]) => [0, (t + b) / 2, z, w, (t - b) / 2]), 160);
+  sec.unshift([0, sec[0][1], sec[0][2] - .004, .001, .001]);
+  const top = z => { for (let i = 1; i < P.length; i++) if (z <= P[i][0]){ const [z0, t0] = P[i - 1], [z1, t1] = P[i], k = (z - z0) / (z1 - z0); return t0 + (t1 - t0) * k; } return P.at(-1)[1]; };
+  const bot = z => { for (let i = 1; i < P.length; i++) if (z <= P[i][0]){ const [z0, , b0] = P[i - 1], [z1, , b1] = P[i], k = (z - z0) / (z1 - z0); return b0 + (b1 - b0) * k; } return P.at(-1)[2]; };
+  // 大鱗：錯開排列，每片鱗中央綠、邊緣粉橘；越往背部越深、腹部偏金黃
+  const scale = q => { const sz = .1, h = sz * .78, r = Math.floor(q.y / h), x = q.z / sz + (r & 1) * .5, fx = x - Math.floor(x), fy = q.y / h - r, d = Math.hypot(fx - .32, (fy - .5) * 1.1); return fx > .42 ? clamp01(1 - Math.abs(d - .5) * 9) : 0; };
+  const paint = q => {
+    const face = clamp01((-.5 - q.z) * 6), belly = clamp01((-.08 - q.y) * 5), back = clamp01(q.y * 2.6);
+    let c = mixC(mixC(lime, green, .4 + back * .6), deep, back * back * .5); c = mixC(c, gold, belly * .55);
+    if (face < .5) c = mixC(c, salmon, scale(q) * .7 * (1 - face * 2) * (1 - belly * .5));   // 鱗片的粉橘邊
+    c = mixC(c, pink, face * .8);
+    const st = Math.abs(Math.sin((q.y + (q.z + .9) * .55) * 32)); if (q.z < -.5 && q.y < .2 && st > .86) c = mixC(c, green, .75 * (1 - clamp01((q.z + .5) * -4 - 2.6)));   // 臉頰的綠色條紋
+    return c;
+  };
+  B.add(loft(sec, 80), paint);
+  // 鸚鵡嘴：上下兩片奶油色齒板，被厚嘴唇蓋住一半
+  B.add(ball(.05, .032, .06, 16), q => mixC(cream, lime, clamp01((q.z + .86) * 12)), {at: [0, .01, -.87]}); B.add(ball(.044, .026, .052, 16), cream, {at: [0, -.05, -.86]});
+  B.add(ball(.07, .035, .07, 16), lip, {at: [0, .04, -.845]}); B.add(ball(.062, .03, .06, 16), lip, {at: [0, -.075, -.835]});
+  // 鰭：長而低的背鰭與臀鰭（沿著身體輪廓）、新月形尾鰭；鰭條紋路，邊緣粉橘
+  const ray = q => mixC(mixC(green, lime, Math.abs(Math.sin(q.z * 46)) * .55), pink, 0);
+  const fin = (pts, paintFn) => { const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(...p))), 6); g.rotateY(-Math.PI / 2); const h = g.clone(); h.setIndex([...h.index.array].reverse()); h.attributes.normal.array.forEach((n, i, a) => a[i] = -n); B.add(g, paintFn); B.add(h, paintFn); };
+  const dz = []; for (let z = -.46; z <= .7; z += .04) dz.push(z);
+  const dH = z => .13 + .03 * Math.sin((z + .46) * 2.7);
+  fin([...dz.map(z => [z, top(z) - .02]), ...dz.slice().reverse().map(z => [z, top(z) + dH(z)])], q => mixC(ray(q), pink, clamp01((q.y - top(q.z) - dH(q.z) * .55) / (dH(q.z) * .3))));
+  const az = []; for (let z = .1; z <= .7; z += .04) az.push(z);
+  fin([...az.map(z => [z, bot(z) + .02]), ...az.slice().reverse().map(z => [z, bot(z) - .1 - .02 * Math.sin((z - .1) * 5)])], q => mixC(ray(q), pink, clamp01((bot(q.z) - q.y - .06) / .04)));
+  const E = .8;
+  fin([[E - .04, .07], [E + .08, .16], [E + .22, .3], [E + .46, .46], [E + .3, .2], [E + .24, .07], [E + .23, 0], [E + .24, -.07], [E + .3, -.2], [E + .46, -.46], [E + .22, -.3], [E + .08, -.16], [E - .04, -.07]], q => mixC(mixC(ray(q), gold, clamp01((q.z - E - .1) * 3) * .4), pink, clamp01((Math.abs(q.y) - .26) * 6 + (q.z - E - .3) * 3)));
   B.mirror(s => {
-    B.add(ball(.022, .06, .06, 14), gold, {at: [s * .165, .115, -.6]}); B.add(ball(.02, .036, .036, 12), EYE, {at: [s * .182, .115, -.605]});
-    B.add(ball(.22, .009, .13, 12), q => mixC(gold, pink, clamp01((Math.abs(q.x) - .3) * 6)), {rot: [0, s * .5, s * -.25], at: [s * .34, -.05, -.2]});
+    // 小眼睛在高處，金色虹膜；腹鰭；略透明感的胸鰭帶鰭條
+    B.add(ball(.024, .052, .052, 16), gold, {at: [s * .158, .17, -.66]}); B.add(ball(.022, .032, .032, 14), EYE, {at: [s * .176, .17, -.664]});
+    B.add(ball(.2, .008, .1, 16), q => mixC(mixC(lime, gold, Math.abs(Math.sin(Math.atan2(q.z + .3, Math.abs(q.x) - .2) * 9)) * .5), pink, clamp01((Math.abs(q.x) - .33) * 7)), {rot: [0, s * .45, s * -.3], at: [s * .3, -.04, -.38]});
+    B.add(ball(.05, .006, .11, 10), q => mixC(gold, pink, .4), {rot: [.5, s * .2, s * .6], at: [s * .07, -.31, -.3]});
   });
   return B.done(false);
 }
