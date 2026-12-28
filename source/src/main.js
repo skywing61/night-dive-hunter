@@ -5,7 +5,6 @@ import {SimCam} from './sim.js';
 import {View} from './view.js';
 import {Reef, height, rocky} from './reef.js';
 import {SPECIES, initSpecies} from './creatures.js';
-import {openGallery, isGalleryOpen} from './gallery.js';
 import {time} from './gfx.js';
 import * as snd from './sound.js';
 import * as rec from './rec.js';
@@ -507,13 +506,11 @@ $('len').onclick = e => { const v = +e.target.dataset.v; if (v){ set.len = v; pe
 $('snd').onclick = () => { set.snd = !set.snd; persist(); syncUI(); };
 const fs = async () => { try { document.fullscreenElement ? await document.exitFullscreen() : await document.documentElement.requestFullscreen(); } catch {} };
 $('fs').onclick = fs;
-$('book').onclick = openGallery;
 $('pts').append(...Object.values(SPECIES).sort((a, b) => b.pts - a.pts).flatMap((s, i) => [i ? '　' : '', Object.assign(document.createElement('span'), {innerHTML: `${s.name} <b>${s.pts}</b> 分`})]));
 $('camSel').onchange = e => { set.cam = e.target.value; calib.corners = {}; persist(); };   // 換鏡頭後，之前點的角就不對了
 $('sens').oninput = e => { set.sens = det.sens = +e.target.value; persist(); };
 $('max').oninput = e => { set.max = +e.target.value; persist(); };
 addEventListener('keydown', e => {
-  if (isGalleryOpen()) return;
   if (e.target.closest?.('input,select') || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase();
   if (k === 'escape') goMenu(); else if (k === 'f') fs(); else if (state === 'menu') return;
   else if (k === 'c' && mode !== 'mouse') calibrate(e.shiftKey ? 'auto' : null); else if (k === 'd' && mode !== 'mouse') saveDiag(); else if (k === 'b' && mode !== 'mouse'){ simple = !simple; calibrate(); } else if (k === 'p') togglePreview();

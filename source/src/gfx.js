@@ -28,7 +28,9 @@ vec4 tri(vec3 p){ vec3 w = pow(abs(vN0), vec3(3.)); w /= w.x + w.y + w.z; return
 vec3 bumpN(vec3 N, vec3 vp, float h, float k, float fd){ vec3 sx = dFdx(vp), sy = dFdy(vp), r1 = cross(sy, N), r2 = cross(N, sx); float dt = dot(sx, r1) * fd; vec3 g = sign(dt) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(dt) * N - k * g); }
 `;
 // 每種表面只寫兩段：怎麼上色（改 diffuseColor.rgb 與 hgt）、起伏多深
+// 照片貼圖（photo）只壓掉藍色與太亮的白（見下方 USE_MAP），免得被當成手電筒；不再疊加程式花紋
 const SURF = {
+  photo: `hgt = 0.;`,
   ground: `vec4 a = tri(vP * .11), b = tri(vP * .43), c = tri(vP * 1.7);
     float rock = smoothstep(.34, .62, vR + (b.r - .5) * .5);
     float rip = sin(vP.z * 9. + a.r * 26. + b.r * 7.) * .5 + .5;
@@ -71,7 +73,7 @@ float ph = modelMatrix[3].x * 3.1;
 #endif
 ${anim}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSpots;' + FN)
-      .replace('#include <color_fragment>', `#include <color_fragment>\nfloat hgt = 0.; {${SURF[kind]}}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n#ifdef USE_MAP\ndiffuseColor.b = min(diffuseColor.b, diffuseColor.g * .8); diffuseColor.rgb *= .85;\n#endif\nfloat hgt = 0.; {${SURF[kind]}}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = bumpN(normal, -vViewPosition, hgt * ${bump.toFixed(2)}, 1., faceDirection);`);
   };
   m.customProgramCacheKey = () => kind + bump + anim + spots; return m;

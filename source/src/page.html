@@ -33,27 +33,17 @@ input[type=range]{accent-color:var(--hot);min-height:40px}
 kbd{border:1px solid var(--line);padding:1px 6px;border-radius:4px;font-size:.88em}
 #pv{position:fixed;left:3vw;bottom:3vw;width:320px;border:1px solid var(--ink);background:#000}
 #shot{width:min(640px,88vw);height:auto;border:1px solid var(--line);cursor:crosshair}
-#gal{position:fixed;inset:0;z-index:5;background:#000;display:grid;grid-template-rows:auto 1fr auto}
-#galC{width:100%;height:100%;display:block;touch-action:none}
-#gal header{padding:max(14px,env(safe-area-inset-top)) 20px 6px;max-width:940px;margin:0 auto;width:100%}
-#gal h2{font-size:clamp(28px,6vw,44px);margin:0;line-height:1.2}#gal h2 i{font-weight:400;font-size:.6em;color:var(--mute);margin-left:.4em}
-#gal p{margin:4px 0;font-size:15.5px}#gal .hint{margin:0}
-#gal nav{display:flex;gap:8px;overflow-x:auto;padding:10px 16px max(14px,env(safe-area-inset-bottom));justify-content:safe center}
-#gal nav button{white-space:nowrap;flex:none}
-#galX{position:fixed;top:max(10px,env(safe-area-inset-top));right:12px}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <canvas id="pv" width="320" height="180" hidden></canvas>
-<section id="gal" hidden><header><h2 id="galN"></h2><p id="galF"></p><p class="hint" id="galH"></p></header><canvas id="galC"></canvas><nav id="galL"></nav><button id="galX">關閉</button></section>
 <section id="menu"><div class="in">
   <h1>夜礁獵手</h1>
   <p>夜裡浮潛，海底一片漆黑，手電筒照到哪裡才看得見哪裡。照住生物 1 秒就抓到。</p>
   <div class="row"><button id="playMouse" class="pri">用滑鼠或手指試玩</button><button id="playCam">用手電筒玩</button><button id="playSim">模擬鏡頭試玩</button></div>
   <p class="pts" id="pts"></p>
-  <div class="row"><button id="book">生物圖鑑</button><span class="hint">先認識今晚會遇到的九種生物</span></div>
   <div class="row"><div class="seg" id="len"><button data-v="60">60 秒</button><button data-v="90">90 秒</button><button data-v="120">120 秒</button></div><button id="snd"></button><button id="fs">全螢幕</button><span id="best" class="hint"></span></div>
   <p id="rec" class="hint" hidden></p>
   <details><summary>投影、鏡頭與光圈設定</summary>

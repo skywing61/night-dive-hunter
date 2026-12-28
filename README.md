@@ -21,7 +21,7 @@ A projection game played with a real flashlight: the reef is only visible where 
 3. 畫面請你照牆時，打開手電筒照一下；沒照會自動跳過。
 4. 把光照進「開始」圓圈，就出發了。
 
-場景是西太平洋珊瑚礁淺海的夜晚，生物、珊瑚和礁石上的小動物都住在這片海。九種生物都是真實物種，抓到時畫面下方會介紹牠的中文名、學名和習性；選單裡的「生物圖鑑」可以先轉著看每一種。
+場景是西太平洋珊瑚礁淺海的夜晚，生物、珊瑚和礁石上的小動物都住在這片海。九種生物都是真實物種，抓到時畫面下方會介紹牠的中文名、學名和習性。
 
 | 生物 | 學名 | 分數 | 出現在 |
 |---|---|---|---|
@@ -72,8 +72,7 @@ node build.mjs
 - `src/main.js`：遊戲流程、鏡頭與校正
 - `src/detector.js`：手電筒辨識與追蹤
 - `src/creatures.js`、`src/reef.js`、`src/view.js`：生物、礁岩與燈光，模型大多由程式產生
-- `src/gallery.js`：生物圖鑑
-- `src/models/`：由開放授權模型烘成的網格，用 `scripts/bake_glb.py` 產生（需要 Python、numpy、Pillow），來源與授權見 [NOTICE.md](NOTICE.md)
+- `src/models/`：帶照片貼圖的模型。`scripts/bake_glb.py` 從開放授權的 GLB 轉換，`scripts/photo_relief.py` 從一張生物照片做出低面數的浮雕模型（需要 Python、numpy、Pillow、opencv-python-headless）。來源與授權見 [NOTICE.md](NOTICE.md)
 
 辨識方式：遊戲畫面刻意偏黃、幾乎沒有藍光，鏡頭看到藍光比例特別高的地方就是手電筒。所以新增素材時，請避開藍色和白色。
 

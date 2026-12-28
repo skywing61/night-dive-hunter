@@ -208,26 +208,26 @@ function turban(){
   const o = B.done(false); o.rotateX(-.55); o.rotateZ(.35); o.scale(1.02, 1.02, 1.02); o.translate(0, .12, 0); return o;
 }
 
-// 由開放授權模型烘成的網格（見 scripts/bake_glb.py 與 NOTICE.md）
+// 開放授權模型（見 scripts/bake_glb.py 與 NOTICE.md）：網格加上照片貼圖
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-function baked(d){
-  const q = new Int16Array(b64(d.pos).buffer), c = b64(d.col), idx = new Uint16Array(b64(d.idx).buffer), n = q.length / 3, P = new Float32Array(n * 3), cs = [], t = new THREE.Color();
-  for (let i = 0; i < n * 3; i++){ const k = i % 3; P[i] = d.lo[k] + (q[i] + 32768) / 65535 * (d.hi[k] - d.lo[k]); }
-  for (let i = 0; i < n; i++){ t.setRGB(c[i * 3] / 255, c[i * 3 + 1] / 255, c[i * 3 + 2] / 255, THREE.SRGBColorSpace); t.b = Math.min(t.b, t.g * .8); const m = Math.max(t.r, t.g, t.b); if (m > .8) t.multiplyScalar(.8 / m); cs.push(t.clone()); }   // 壓掉藍色和太亮的白色
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
-  return new Builder().add(g, (p, nn, i) => cs[i]).done(false);
+function textured(d){
+  const q = new Int16Array(b64(d.pos).buffer), u = new Uint16Array(b64(d.uv).buffer), idx = new Uint16Array(b64(d.idx).buffer), P = new Float32Array(q.length), UV = new Float32Array(u.length);
+  for (let i = 0; i < q.length; i++){ const k = i % 3; P[i] = d.lo[k] + (q[i] + 32768) / 65535 * (d.hi[k] - d.lo[k]); }
+  for (let i = 0; i < u.length; i++) UV[i] = u[i] / 65535;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(UV, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals(); return g;
 }
+function photo(src){ const t = new THREE.TextureLoader().load(src); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return t; }
 
-// name 中文俗名、sci 學名、fact 抓到時顯示的一句介紹、home 棲地（圖鑑裡顯示）、where 只出現在礁石（reef）或沙地（sand），沒寫就兩邊都可以
+// name 中文俗名、sci 學名、fact 抓到時顯示的一句介紹、where 只出現在礁石（reef）或沙地（sand），沒寫就兩邊都可以
 export const SPECIES = {
-  parrot:  {name: '紅紫鸚哥魚', sci: 'Scarus rubroviolaceus', fact: '晚上會停下來睡覺；很多鸚哥魚睡前會分泌黏液，把自己包成「睡袋」', home: '外礁斜坡的礁石與珊瑚區，水深約 1～36 公尺', pts: 8, size: 1.75, w: 0, rest: true, alt: .5, lean: .55, cocoon: true, where: 'reef', make: parrot, mat: {roughness: .38, anim: REST}, surf: 'fish'},   // w 為 0：不隨機抽，由 main.js 每隔一段路放一隻
-  lobster: {name: '密毛龍蝦', sci: 'Panulirus penicillatus', fact: '白天躲在礁石縫，晚上才出來覓食；住在很淺的礁石區，沒有大螯', home: '浪大的淺礁與礁石縫，多在水深 4 公尺以內', pts: 5, size: 1, w: 2, walk: .12, where: 'reef', make: lobster, mat: {spots: .6, roughness: .42, anim: LIMB}},
-  slipper: {name: '鱗突擬扇蝦', sci: 'Scyllarides squammosus', fact: '沒有長觸角，前面兩對扁扁的板子其實是觸角；背上滿是疣狀突起', home: '珊瑚礁與岩礁，水深約 7～70 公尺', pts: 4, size: 1.12, w: 1.8, where: 'reef', make: slipper, mat: {spots: .3, roughness: .62, bump: 1.4, anim: LIMB}},
-  thenus:  {name: '琵琶蝦', sci: 'Thenus orientalis（東方扁蝦）', fact: '住在沙或泥質的海底，不住珊瑚礁；眼睛長在頭甲的兩側', home: '沙或泥質的海底，水深多在 10～50 公尺，不住在珊瑚礁上', pts: 4, size: 1.1, w: 1.6, where: 'sand', make: thenus, mat: {spots: .2, roughness: .7, bump: 1.2, anim: LIMB}},
-  soldier: {name: '康德鋸鱗魚', sci: 'Myripristis kuntee', fact: '眼睛特別大，適合在暗處看東西；白天躲在礁洞，晚上才出來找食物', home: '珊瑚礁的洞穴與縫隙', pts: 3, size: 1.05, w: 2, swim: true, make: soldier, mat: {roughness: .35, anim: SWIM}, surf: 'fish'},
-  grouper: {name: '橫帶石斑魚', sci: 'Epinephelus fasciatus', fact: '身上有 5～6 條紅色橫帶，背鰭棘之間的鰭膜尖端黑色；埋伏在礁石旁吃小蝦小蟹', home: '珊瑚礁、潟湖與礫石底，水深約 4 公尺起，常見於 15 公尺以深', pts: 3, size: 1.15, w: 2, swim: true, make: () => baked(akahata), mat: {roughness: .4, anim: SWIM}, surf: 'fish'},
-  crab:    {name: '紅斑瓢蟹', sci: 'Carpilius maculatus', fact: '背甲上有 11 個紅斑；晚上出來找螺吃，用大螯把螺殼夾碎', home: '珊瑚礁與岩礁', pts: 2, size: .95, w: 3, where: 'reef', make: crab, mat: {spots: .2, roughness: .4, anim: LIMB}},
-  seacuc:  {name: '黃疣海參', sci: 'Holothuria hilla', fact: '背上長滿奶油色的肉刺，嘴邊有一圈約 20 根黃色觸手', home: '沙地、礁石與珊瑚區，多在水深 30 公尺以內', pts: 2, size: 1, w: 2, walk: .03, make: seacuc, mat: {spots: .2, roughness: .55, bump: 1.4, anim: WORM}},
-  turban:  {name: '銀口蠑螺', sci: 'Turbo argyrostomus', fact: '殼口是銀白色的；遇到危險就縮進殼裡，用石灰質的口蓋把門關上', home: '潮間帶與淺海的礁石', pts: 1, size: .82, w: 2.6, where: 'reef', make: turban, mat: {spots: .3, roughness: .6, bump: 1.6}},
+  parrot:  {name: '紅紫鸚哥魚', sci: 'Scarus rubroviolaceus', fact: '晚上會停下來睡覺；很多鸚哥魚睡前會分泌黏液，把自己包成「睡袋」', pts: 8, size: 1.75, w: 0, rest: true, alt: .5, lean: .55, cocoon: true, where: 'reef', make: parrot, mat: {roughness: .38, anim: REST}, surf: 'fish'},   // w 為 0：不隨機抽，由 main.js 每隔一段路放一隻
+  lobster: {name: '密毛龍蝦', sci: 'Panulirus penicillatus', fact: '白天躲在礁石縫，晚上才出來覓食；住在很淺的礁石區，沒有大螯', pts: 5, size: 1, w: 2, walk: .12, where: 'reef', make: lobster, mat: {spots: .6, roughness: .42, anim: LIMB}},
+  slipper: {name: '鱗突擬扇蝦', sci: 'Scyllarides squammosus', fact: '沒有長觸角，前面兩對扁扁的板子其實是觸角；背上滿是疣狀突起', pts: 4, size: 1.12, w: 1.8, where: 'reef', make: slipper, mat: {spots: .3, roughness: .62, bump: 1.4, anim: LIMB}},
+  thenus:  {name: '琵琶蝦', sci: 'Thenus orientalis（東方扁蝦）', fact: '住在沙或泥質的海底，不住珊瑚礁；眼睛長在頭甲的兩側', pts: 4, size: 1.1, w: 1.6, where: 'sand', make: thenus, mat: {spots: .2, roughness: .7, bump: 1.2, anim: LIMB}},
+  soldier: {name: '康德鋸鱗魚', sci: 'Myripristis kuntee', fact: '眼睛特別大，適合在暗處看東西；白天躲在礁洞，晚上才出來找食物', pts: 3, size: 1.05, w: 2, swim: true, make: soldier, mat: {roughness: .35, anim: SWIM}, surf: 'fish'},
+  grouper: {name: '橫帶石斑魚', sci: 'Epinephelus fasciatus', fact: '身上有 5～6 條紅色橫帶，背鰭棘之間的鰭膜尖端黑色；埋伏在礁石旁吃小蝦小蟹', pts: 3, size: 1.15, w: 2, swim: true, make: () => textured(akahata), tex: akahata.tex, mat: {roughness: .4, anim: SWIM}},
+  crab:    {name: '紅斑瓢蟹', sci: 'Carpilius maculatus', fact: '背甲上有 11 個紅斑；晚上出來找螺吃，用大螯把螺殼夾碎', pts: 2, size: .95, w: 3, where: 'reef', make: crab, mat: {spots: .2, roughness: .4, anim: LIMB}},
+  seacuc:  {name: '黃疣海參', sci: 'Holothuria hilla', fact: '背上長滿奶油色的肉刺，嘴邊有一圈約 20 根黃色觸手', pts: 2, size: 1, w: 2, walk: .03, make: seacuc, mat: {spots: .2, roughness: .55, bump: 1.4, anim: WORM}},
+  turban:  {name: '銀口蠑螺', sci: 'Turbo argyrostomus', fact: '殼口是銀白色的；遇到危險就縮進殼裡，用石灰質的口蓋把門關上', pts: 1, size: .82, w: 2.6, where: 'reef', make: turban, mat: {spots: .3, roughness: .6, bump: 1.6}},
 };
-export function initSpecies(){ for (const s of Object.values(SPECIES)){ s.geo = s.make(); s.material = surface(s.surf || 'shell', s.mat); } }
+export function initSpecies(){ for (const s of Object.values(SPECIES)){ s.geo = s.make(); s.material = surface(s.tex ? 'photo' : s.surf || 'shell', s.tex ? {...s.mat, map: photo(s.tex), alphaTest: .5, side: THREE.DoubleSide, vertexColors: false} : s.mat); } }
